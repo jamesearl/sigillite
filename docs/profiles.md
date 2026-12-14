@@ -44,7 +44,7 @@ Clients send their sigillite key in `X-Api-Key`, and the gateway sends the app's
 | `path_case` | yes | `sensitive` or `insensitive`. Sets how literal path segments compare, and should match how the app compares them. `insensitive` folds ASCII letters only. |
 | `query_case` | no | The same choice for query parameter names. Defaults to `path_case`. |
 | `key_pattern` | see meaning | A Go regular expression the app's key must match as a whole when its file loads. Required, unless `outbound` is `none`, which forbids it. |
-| `auth_failure_statuses` | no | The app's statuses that mean it refused the key, as a list of `401`, `403` or both. Defaults to `[401]`. Forbidden when `outbound` is `none`. |
+| `auth_failure_statuses` | no | The app's statuses that mean it refused the key, as a list of `401`, `403` or both. Defaults to `[401]` and cannot be empty. Forbidden when `outbound` is `none`. |
 | `upstream_failure` | no | `reply` (the default) or `close`. See [Upstream failures](#upstream-failures). |
 | `inbound` | yes | How the client presents its key. |
 | `outbound` | yes | How the app's key is sent. |
@@ -66,7 +66,7 @@ The checks run in a fixed order, and the first to fail decides the request. The 
 8. The consumer's grant must hold a route with the request's method.
 9. Every deny rule for that method is checked.
 10. The grant's routes are tried in the grant's order. Only the first whose method and path match is used, and its query parameters are checked.
-11. For a route with a body rule, the body's `Content-Type` and the route's `max_bytes` are checked. Then the body is read and matched. If the match fails, the route's [answers](#answers) are tried.
+11. For a route with a body rule, the route's `max_bytes` is checked, then the body's `Content-Type`. Then the body is read and matched. If the match fails, the route's [answers](#answers) are tried.
 12. The request is rebuilt and sent to the app. The reply is checked and, with a keep-list, trimmed.
 
 The gateway builds the request to the app from scratch. It has the route's method and path, the rebuilt query, `Host` and the app's credential. The client's `Accept` is passed on if it sent exactly one, of printable ASCII and at most 256 bytes. Otherwise the app gets `application/json`. The gateway also sends `Accept-Encoding: identity`, `Connection: close` and, for a body, `Content-Type: application/json` and the body's `Content-Length`. Nothing else from the client's request is passed on.
@@ -112,7 +112,7 @@ Names compare without ASCII case. Header names must be HTTP tokens and query nam
 
 A deny rule is a method, one space and a path, like `GET /api/v1/config/**`. The method is one of GET, HEAD, POST, PUT, DELETE, PATCH and OPTIONS. Path segments are literals of `[A-Za-z0-9_-]+`, `*` for any one segment, or `**` as the last segment for zero or more segments. A rule has at most 16 segments, compares by `path_case` and may appear only once.
 
-A rule only applies to requests with its method. Every rule for the request's method is checked before any route, and a match is refused 403 with the reason `deny:<rule>`. The profile does not load if a deny rule covers a route of the same method, meaning some path would match both. So a route you add later cannot open a path that a deny rule closes.
+A rule only applies to requests with its method. Routes can only be GET or POST, and a method that none of the grant's routes use is refused first, so a rule for any other method never shows up in the log. Every rule for the request's method is checked before any route, and a match is refused 403 with the reason `deny:<rule>`. The profile does not load if a deny rule covers a route of the same method, meaning some path would match both. So a route you add later cannot open a path that a deny rule closes.
 
 In the first example, `GET /api/v1/config/**` refuses `/api/v1/config` and everything below it. `GET /api/v1/item/*/download` refuses one subpath of items, while the `item` route still serves `/api/v1/item/<id>`.
 
@@ -124,7 +124,7 @@ In the first example, `GET /api/v1/config/**` refuses `/api/v1/config` and every
 |---|---|
 | `method` | `GET`, or `POST` with a body rule. |
 | `path` | Literal segments and `*`. Here `*` matches one segment of `[A-Za-z0-9-]{1,64}`, so no underscore. `**` is for deny rules only. |
-| `query` | The [query parameters](#query-parameters) the route takes. Without it the route takes no query. |
+| `query` | The [query parameters](#query-parameters) the route takes. Without it the route takes no query. It cannot be an empty object. |
 | `response` | A [keep-list](#keep-lists) for the reply. |
 | `body` | A [body rule](#request-bodies). |
 | `answers` | [Replies the gateway gives itself](#answers). |
@@ -204,7 +204,7 @@ A shape declares a JSON value, and the body must fit it. The app receives the ga
 | `integer` | `min`, `max` | | 64-bit signed bounds written as canonical integers, with `min` at most `max`. A value must be a canonical integer, with no fraction, exponent or `-0`. |
 | `boolean` | | | `true` or `false`. |
 
-A shape nests at most 16 deep and holds at most 256 shapes in all. Its shortest possible body, by the declared bounds, must fit within the route's `max_bytes`. The forwarded body is never longer than the body it came from, and matching it again gives the same body.
+A shape nests at most 16 deep and holds at most 256 shapes in all. With nested objects the profile file's limit of 32 levels comes first. That allows 10 deep in a body rule (9 if the innermost shape has an `enum`) and 9 in an answer. Its shortest possible body, by the declared bounds, must fit within the route's `max_bytes`. The forwarded body is never longer than the body it came from, and matching it again gives the same body.
 
 A body is refused 400 `body_type` for a value of the wrong JSON type, a `null` where the shape is not nullable, or a number that is not a canonical integer where an integer is wanted. An undeclared or missing member is refused 403 `body_keys`. A value outside its bounds is refused 403 `body_value`, and the bound can be a length, an enum, a pattern, a range or an item count. Members are checked before values, and values are checked in name order, so the reason does not depend on how the body is spelled.
 

@@ -9,7 +9,7 @@ You need Go 1.27 or later. sigillite uses only the standard library, so a build 
 ```sh
 git clone https://github.com/jamesearl/sigillite
 cd sigillite
-go build -trimpath -o sigillite ./cmd/sigillite
+CGO_ENABLED=0 go build -trimpath -o sigillite ./cmd/sigillite
 ```
 
 The rest of this page runs the binary as `sigillite`, so put it on your `PATH`. Run the `cp` and `docker` commands from the repository's root.

@@ -23,7 +23,7 @@ To see this before you apply a change, give `check` the config the process start
 sigillite check --config /etc/sigillite/config.new.json --running /etc/sigillite/config.json
 ```
 
-Only the listeners of the `--running` config are read, so it does not matter if its other files have changed or gone. The `config_ok` line then has `restart_needed`, exactly as a reload of the new config would report it. Going from the config in [Getting started](getting-started.md) to the two-upstream one in [Configuration](configuration.md) reports `"restart_needed":["added:qbittorrent"]`. Without `--running`, `check` cannot see what the process holds and says so in a `listeners` field.
+Only the listeners of the `--running` config are read, so it does not matter if its other files have changed or gone. The `config_ok` line then has `restart_needed`, exactly as a reload of the new config would report it. Going from the config in [Getting started](getting-started.md) to the two-upstream one in [Configuration](configuration.md) reports `"restart_needed":["added:qbittorrent"]`. A fault in what `check` reads from the `--running` file is a `config_error` too, with exit code 2 and an error that starts with `running config: `. Without `--running`, `check` cannot see what the process holds and says so in a `listeners` field.
 
 ## Starting and stopping
 
@@ -35,7 +35,7 @@ Only the listeners of the `--running` config are read, so it does not matter if 
 | 1 | A listener could not be bound at start (`listen_error` on stderr), or a listener's accept failed for 30 seconds in a row (`listener_failed`). |
 | 2 | Bad arguments, or the config did not load (`config_error` on stderr). |
 
-A failed accept is retried after 5 ms. The wait doubles each time, up to 1 second, and every failure logs an `accept_error` line. Once the waits since the listener's last accepted connection add up to 30 seconds, the listener stops. The process then exits 1, so a supervisor can restart it.
+A failed accept is retried after 5 ms. The wait doubles each time, up to 1 second, and each retry logs an `accept_error` line. Once the waits since the listener's last accepted connection add up to 30 seconds, the listener stops and logs `listener_failed`. The process then shuts down as it does on a signal and exits 1, so a supervisor can restart it.
 
 ## Logs
 
@@ -56,13 +56,13 @@ Every request gets one line, within the [cap on keyless lines](#scrubbing-and-th
 | `consumer` | The consumer, once a key has matched; `null` before that. |
 | `key` | The matched key's label; `null` before a key has matched. |
 | `method` | The request method; `null` when no method of 1 to 16 capital letters could be read. |
-| `path` | The request path, without the query. |
-| `query_keys` | The names of the query parameters as sent, with the values left out; `null` when the request line did not parse. A name is shown only when it matches `[A-Za-z][A-Za-z0-9_]{0,30}` and holds no piece of an app key. Any other name is `<redacted>`. |
+| `path` | The request path, without the query. Empty when the request line never arrived in full. |
+| `query_keys` | The names of the query parameters as sent, with the values left out; `null` when the request line did not parse, or when the request was refused or cut off before the whole head arrived. A name is shown only when it matches `[A-Za-z][A-Za-z0-9_]{0,30}` and holds no piece of an app key. Any other name is `<redacted>`. |
 | `decision` | `allow`, `deny`, `answer` or `error`, explained below the table. |
 | `reason` | Why the request ended as it did; `null` for a plain allowed request. |
 | `status` | The status sent to the client; `null` when no reply was written, and `0` when the connection was closed under `upstream_failure: close`. |
 | `upstream_status` | The app's status, when one was read and matters; `null` otherwise. |
-| `upstream_key` | `current` or `previous`, for the app key sent last; `null` when none was sent or the profile sends none. |
+| `upstream_key` | `current` or `previous`, for the app key the gateway used last, even if the app could not be reached; `null` when the request was never forwarded or the profile sends no key. |
 | `upstream_retry` | The app key refused before `upstream_key`, when the request was retried; `null` otherwise. |
 | `bytes` | Bytes of the reply body the client acknowledged. |
 | `ms` | Milliseconds from the connection's start, with one decimal. |
@@ -71,7 +71,7 @@ The decision follows from the status. It is `allow` for a 2xx, `deny` for 400, 4
 
 ### Refusal reasons
 
-These reasons appear in `reason`. They are listed roughly in the order the checks run (see [How a request is checked](profiles.md#how-a-request-is-checked)). "None" in the status column means the connection was closed without a reply. Every refusal with a status has a small JSON body. It is `{"error":"bad_request"}` for 400, 417 and 431. The error is `unauthorized` for 401, `forbidden` for 403 and 501, `bad_gateway` for 502, `busy` for 503 and `timeout` for 504.
+These reasons appear in `reason`. They are listed roughly in the order the checks run (see [How a request is checked](profiles.md#how-a-request-is-checked)). "None" in the status column means the connection was closed without a reply. Every refusal with a status has a small JSON body, except the reply to a HEAD request. It is `{"error":"bad_request"}` for 400, 417 and 431. The error is `unauthorized` for 401, `forbidden` for 403 and 501, `bad_gateway` for 502, `busy` for 503 and `timeout` for 504.
 
 | Reason | Status | Meaning |
 |---|---|---|
@@ -80,14 +80,14 @@ These reasons appear in `reason`. They are listed roughly in the order the check
 | `client_timeout` | none | The head was not complete 5 seconds after connecting. |
 | `client_closed` | none | The connection failed partway through the head. |
 | `syntax` | 400 | The head does not fit the grammar, or the connection ended inside it. |
-| `headers_too_large` | 431 | The head is over 8192 bytes, or has more than 100 lines after the request line. |
+| `headers_too_large` | 431 | The head is over 8192 bytes, or has more than 100 lines after the request line. The blank line that ends the head counts. |
 | `host` | 400 | `Host` is missing from an HTTP/1.1 request, is sent twice, or holds a character that is not allowed. |
 | `expect` | 417 | An `Expect` other than `100-continue`, or any `Expect` on a request to a body route. |
 | `upstream_removed` | 401 | The listener's upstream has been removed from the config. |
 | `no_grants` | 401 | The upstream has no grants. |
 | `method` | 501 | A method other than GET, HEAD, POST, PUT, DELETE, PATCH and OPTIONS. |
 | `credential_form:<name>` | 400 | The request carries a header or query parameter the profile's `refuse` lists. |
-| `body` | 400 | A body on a request that takes none, or a `Content-Length` or `Transfer-Encoding` that the head cannot be framed by. |
+| `body` | 400 | A body on a request that takes none. On any request, before the key is read: a `Content-Length` that is not a number below 2^63, two that differ, or, under HTTP/1.1, a `Transfer-Encoding` other than a single `chunked` or one sent with a `Trailer` field. |
 | `dup_auth` | 400 | The credential was sent twice. |
 | `no_token` | 401 | No credential in the inbound form. |
 | `bad_token` | 401 | A credential that does not fit the inbound form's grammar. |
@@ -95,8 +95,8 @@ These reasons appear in `reason`. They are listed roughly in the order the check
 | `bad_username` | 401 | The basic form's user is not the grant's `username`. |
 | `retired` | 401 | The key is marked retired. |
 | `expired` | 401 | The instance's `expires` time has passed. |
-| `body_framing` | 400 | A `Transfer-Encoding`, or more than one `Content-Length`, on a request to a body route. |
-| `body_length` | 400 | `Content-Length` is missing, zero or not a plain decimal. |
+| `body_framing` | 400 | The same `Content-Length` sent more than once, `Transfer-Encoding: chunked`, or any `Transfer-Encoding` under HTTP/1.0, on a request to a body route. |
+| `body_length` | 400 | `Content-Length` is missing or zero, or has a leading zero or trailing whitespace. |
 | `body_too_large` | 400 | `Content-Length` is over 8192, or, once the route is known, over its `max_bytes`. |
 | `method` | 403 | None of the grant's routes uses the request's method. |
 | `deny:<rule>` | 403 | The deny rule, as written in the profile, matched. |
@@ -153,7 +153,7 @@ Every other line has `ts` and an `event` field that names it.
 
 ### Scrubbing and the line cap
 
-Every string in every line is scrubbed before it is written. Runs of 32 or more ASCII letters and digits become `<redacted>`, which covers consumer keys (64 characters). Any 8-byte piece of any app key the process has loaded since it started is redacted the same way. Bytes outside printable ASCII, and the backslash, are written as `\xNN`, so no field can break the line. Each string is cut at 256 bytes. Upstream and consumer ids are at most 24 characters, so the 32-character rule never redacts a key label.
+Every string in every line is scrubbed before it is written. Runs of 32 or more ASCII letters and digits become `<redacted>`, which covers consumer keys (64 characters). In the lines `serve` writes to stdout, any 8-byte piece of any app key the process has loaded since it started is redacted the same way. Lines on stderr and the output of `check` do not get that second rule, and none of them quotes a key file. Bytes outside printable ASCII, and the backslash, are written as `\xNN`, so no field can break the line. Each string is cut at 256 bytes. Upstream and consumer ids are at most 24 characters, so the 32-character rule never redacts a key label.
 
 A client without a valid key can cause lines for refused connections, quiet closes and requests refused before a consumer is known. These lines are capped at 20 per second on each listener, with all reasons counted together. The rest of that second's lines are counted by reason into one `log_suppressed` line. Lines for requests with a known consumer are always written.
 
@@ -169,11 +169,11 @@ You cannot configure any of these unless the table says so.
 | Exchange with the app | `timeout_s`, default 5 seconds, 0.001 to 300. |
 | Requests to the app at once | `in_flight`, default 8, 1 to 1024. |
 | Client connections | `max_connections`, default 16 for the process, 1 to 4096. |
-| Request head | 8192 bytes, at most 100 lines after the request line. |
+| Request head | 8192 bytes, at most 100 lines after the request line, blank line included. |
 | Request path | 512 bytes, 16 segments. |
 | Request query | 512 bytes as sent, and 512 bytes rebuilt. |
 | Request body | 8192 bytes, or a route's lower `max_bytes`. |
-| Reply from the app | 1 MiB of body, and a head of at most 64 KiB and 100 lines after the status line. |
+| Reply from the app | 1 MiB of body, and a head of at most 64 KiB and 100 lines after the status line, blank line included. At most ten `100 Continue` replies can come before it. In a chunked reply, the chunk-size lines, the line break after each chunk and the trailers share 64 KiB, and the trailers take at most 100 lines, blank line included. A reply over any of these except the body limit is an `upstream_error`. On a route without a keep-list, a `Content-Type` that is empty, over 128 bytes or not printable ASCII is dropped. |
 | Config, profile and secret files | 1 MiB each. |
 | Log lines without a known consumer | 20 per second per listener. |
 | Config polling | Every 2 seconds. |

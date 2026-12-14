@@ -65,7 +65,7 @@ This instance fronts two apps. The tables below refer to it.
 |---|---|---|---|
 | `listen_host` | string, required | | The IPv4 address every listener binds, in dotted decimal, such as `0.0.0.0` or `127.0.0.1`. IPv6 addresses are not accepted. |
 | `expires` | string, required | | UTC time written `YYYY-MM-DDTHH:MM:SSZ`, optionally with 1 to 6 digits of fractional seconds before the `Z`. Every key in the instance stops working at this time, and a request with an otherwise valid key gets 401 `expired`. |
-| `max_connections` | integer | 16 | 1 to 4096. How many client connections the whole process holds at once, shared between the listeners (see [Connection caps](#connection-caps)). |
+| `max_connections` | integer | 16 | 1 to 4096. How many client connections the whole process holds at once, shared between the listeners (see [Connection caps](#connection-caps)). A reload that removes an upstream leaves its listener open with its old cap, so the process can hold more until it restarts. |
 | `profiles` | object, required | | At least one entry. Each name, `[a-z0-9-]{1,32}`, maps to the absolute path of a profile file. Every profile listed is loaded and checked, even if no upstream uses it. |
 | `upstreams` | list, required | | At least one upstream. |
 

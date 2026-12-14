@@ -19,7 +19,7 @@ Many self-hosted apps have one API key that can do everything, and you can't nar
 - The gateway can answer requests of a declared shape without calling the app. The Koito profile answers its client's now-playing pings this way so that they can't collide with the scrobbles the app saves.
 - The client presents its key in one form and the app gets its key in another. That can be a header in and a header with a different scheme out, or a key moved out of the URL.
 - The app is shielded from load and malformed input. Requests in flight to the app are capped, and each exchange has a deadline. Each listener has a separate connection cap, optionally per client address. Malformed or ambiguous requests are refused before they reach the app.
-- One JSON log line per request records which consumer and key asked for what, and what was decided and why. Secrets are scrubbed.
+- Every request with a known key gets one JSON log line that records which consumer and key asked for what, and what was decided and why. Lines for requests refused before a key has matched are capped per second on each listener. Secrets are scrubbed.
 
 ## The name
 
@@ -45,16 +45,16 @@ Each upstream (one app) has a dedicated listener. A request on it goes through t
 
 The request sent upstream is rebuilt from the route's method and path, the canonical query and a fixed header set (Host, the upstream credential, a sanitized Accept, `Accept-Encoding: identity`, `Connection: close`, and a body's Content-Type and Content-Length). Nothing else from the client's request is forwarded.
 
-A 2xx reply comes back with its body. If the route has a keep-list (`json_project`), only the named JSON paths survive. A non-2xx reply becomes a 502 with a JSON error body from the gateway, and the upstream's body isn't passed on. Every reply is HTTP/1.0 with `Connection: close`, one request per connection.
+A 2xx reply comes back with its body. If the route has a keep-list (`json_project`), only the named JSON paths survive. A non-2xx reply becomes a 502 with a JSON error body from the gateway, or a closed connection for a 401 or 403 if the profile asks for that. The upstream's body isn't passed on. Every reply is HTTP/1.0 with `Connection: close`, one request per connection.
 
-A refusal is a fixed status with a small JSON body (`{"error":"forbidden"}` and the like), and the reason goes in the log. An upstream failure (unreachable, timeout, an oversized or malformed reply) is a 502, 503 or 504. With the profile's `upstream_failure: close` it is a closed connection, so a client that retries on transport errors queues the request as it would for a down app.
+A refusal is a fixed status with a small JSON body (`{"error":"forbidden"}` and the like), and the reason goes in the log. An upstream failure (unreachable, timeout, a 401 or 403 for the app's key, an oversized or malformed reply) is a 502, 503 or 504. With the profile's `upstream_failure: close` it is a closed connection, so a client that retries on transport errors queues the request as it would for a down app.
 
 ## Build
 
-You need Go 1.27 or later.
+You need Go 1.27 or later. The gateway builds for Linux only.
 
 ```sh
-go build -trimpath -o sigillite ./cmd/sigillite
+CGO_ENABLED=0 go build -trimpath -o sigillite ./cmd/sigillite
 ```
 
 The Dockerfile copies a static binary into a scratch image and runs it as user 65534. The build context is a directory that holds only that binary:
@@ -69,17 +69,20 @@ The image runs `sigillite serve --config /etc/sigillite/config.json`.
 
 ## Quick start
 
-This example fronts [Sonarr](https://sonarr.tv) for [Homarr](https://homarr.dev) with the shipped profile:
+This example fronts [Sonarr](https://sonarr.tv) for [Homarr](https://homarr.dev) with the shipped profile. Run it from the repo root with `sigillite` on your `PATH`. [Getting started](docs/getting-started.md) has the same steps in more detail.
 
-1. Make the consumer's key. The key goes into a new file of mode 0600 and is not printed. Stdout gets its SHA-256 digest and a `keys` entry for the grant. With `--config` the entry is numbered for the grant. Without it, the entry has placeholders for you to fill in.
+1. Lay out the directories, copy the profile and make the consumer's key. The key goes into a new file of mode 0600 and is not printed. Stdout gets its SHA-256 digest and a `keys` entry for the grant. With `--config` the entry is numbered for the grant. Without it, the entry has placeholders for you to fill in.
 
    ```sh
-   sigillite key new --out /secure/dashboard.sonarr.key --consumer dashboard --upstream sonarr
+   mkdir -p /etc/sigillite/profiles /etc/sigillite/keys /etc/sigillite/digests
+   cp profiles/sonarr.json /etc/sigillite/profiles/
+   mkdir -m 700 -p "$HOME/sigillite-keys"
+   sigillite key new --out "$HOME/sigillite-keys/dashboard.sonarr.key" --consumer dashboard --upstream sonarr
    ```
 
-   Write the first line, the digest, into the grant's digest file.
+   Write the first line, the digest, into `/etc/sigillite/digests/dashboard.sonarr.1.sha256`.
 
-2. Put Sonarr's API key in the upstream's key file and write the instance config:
+2. Put Sonarr's API key in `/etc/sigillite/keys/sonarr.key` and write the instance config to `/etc/sigillite/config.json`:
 
 ```json
 {
