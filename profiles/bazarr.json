@@ -1,0 +1,30 @@
+{
+  "name": "bazarr-1.6.0",
+  "path_case": "sensitive",
+  "query_case": "sensitive",
+  "key_pattern": "[0-9a-f]{32}",
+  "auth_failure_statuses": [401],
+  "inbound": {"form": "header", "header": "X-API-KEY"},
+  "refuse": {"headers": [], "query": ["apikey"]},
+  "outbound": {"form": "header", "header": "X-API-KEY", "template": "{key}"},
+  "deny": [
+    "GET /api/system/settings/**",
+    "GET /api/system/logs/**",
+    "GET /api/system/backups/**",
+    "GET /api/system/account/**",
+    "GET /api/system/tasks/**",
+    "GET /api/system/jobs/**",
+    "GET /api/system/notifications/**",
+    "GET /api/subtitles/**",
+    "GET /api/files/**",
+    "GET /api/plex/**",
+    "GET /api/jellyfin/**",
+    "GET /api/webhooks/**"
+  ],
+  "routes": {
+    "status": {"method": "GET", "path": "/api/system/status",
+      "response": {"json_project": ["data.bazarr_version"]}
+    },
+    "badges": {"method": "GET", "path": "/api/badges"}
+  }
+}

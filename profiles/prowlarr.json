@@ -1,0 +1,43 @@
+{
+  "name": "prowlarr-2.6.5.5623",
+  "path_case": "insensitive",
+  "query_case": "insensitive",
+  "key_pattern": "[0-9a-f]{32}",
+  "auth_failure_statuses": [401],
+  "inbound": {"form": "header", "header": "X-Api-Key"},
+  "refuse": {"headers": ["Authorization"], "query": ["apikey", "access_token"]},
+  "outbound": {"form": "header", "header": "X-Api-Key", "template": "{key}"},
+  "deny": [
+    "GET /api/v1/config/**",
+    "GET /api/v1/log/**",
+    "GET /api/v1/system/backup/**",
+    "GET /api/v1/system/task/**",
+    "GET /api/v1/system/routes/**",
+    "GET /api/v1/filesystem/**",
+    "GET /api/v1/update/**",
+    "GET /api/v1/downloadclient/**",
+    "GET /api/v1/notification/**",
+    "GET /api/v1/applications/**",
+    "GET /api/v1/indexerproxy/**",
+    "GET /api/v1/appprofile/**",
+    "GET /api/v1/search/**",
+    "GET /api/v1/history/**",
+    "GET /api/v1/indexer/*/**",
+    "GET /*/api",
+    "GET /*/download",
+    "GET /backup/**",
+    "GET /logfile/**",
+    "GET /updatelogfile/**",
+    "POST /api/v1/indexer/testall"
+  ],
+  "routes": {
+    "api": {"method": "GET", "path": "/api"},
+    "status": {"method": "GET", "path": "/api/v1/system/status",
+      "response": {"json_project": ["version"]}
+    },
+    "indexer": {"method": "GET", "path": "/api/v1/indexer",
+      "response": {"json_project": ["[].id", "[].name", "[].indexerUrls", "[].enable"]}
+    },
+    "indexerstatus": {"method": "GET", "path": "/api/v1/indexerstatus"}
+  }
+}

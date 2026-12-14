@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="160" viewBox="0 0 720 160" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>sigillite between Homarr and Sonarr</title>
+<rect x="0.5" y="0.5" width="719" height="159" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="30" y="40" width="150" height="70" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<rect x="285" y="40" width="150" height="70" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.6"/>
+<rect x="540" y="40" width="150" height="70" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="1.2"/>
+<g text-anchor="middle" font-size="16" font-weight="600" fill="#1f2328">
+<text x="105" y="81">Homarr</text>
+<text x="360" y="81" fill="#0969da">sigillite</text>
+<text x="615" y="81">Sonarr</text>
+</g>
+<line x1="182" y1="75" x2="274" y2="75" stroke="#0969da" stroke-width="1.8"/>
+<polygon points="283,75 274,70 274,80" fill="#0969da"/>
+<line x1="437" y1="75" x2="529" y2="75" stroke="#57606a" stroke-width="1.8"/>
+<polygon points="538,75 529,70 529,80" fill="#57606a"/>
+<g text-anchor="middle" font-size="12">
+<text x="232" y="64" fill="#0969da">scoped key</text>
+<text x="487" y="64" fill="#57606a">app's own key</text>
+</g>
+<text x="360" y="136" text-anchor="middle" font-size="12" fill="#57606a">checks, rebuilds and trims every request</text>
+</svg>

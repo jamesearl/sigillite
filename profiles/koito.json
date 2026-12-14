@@ -1,0 +1,72 @@
+{
+  "name": "koito-0.3.2",
+  "path_case": "sensitive",
+  "query_case": "sensitive",
+  "key_pattern": "[0-9A-Za-z-]{48}",
+  "auth_failure_statuses": [401],
+  "upstream_failure": "close",
+  "inbound": {"form": "header", "header": "Authorization", "scheme": "Token"},
+  "refuse": {"headers": ["Cookie"], "query": []},
+  "outbound": {"form": "header", "header": "Authorization", "template": "Token {key}"},
+  "deny": [
+    "GET /apis/web/v1/**",
+    "POST /apis/web/v1/**",
+    "PATCH /apis/web/v1/**",
+    "DELETE /apis/web/v1/**",
+    "GET /image/**",
+    "GET /public/**"
+  ],
+  "routes": {
+    "submit": {"method": "POST", "path": "/apis/listenbrainz/1/submit-listens",
+      "body": {"max_bytes": 8192, "json_shape": {"type": "object", "members": {
+        "listen_type": {"required": true, "shape": {"type": "string", "max_bytes": 16, "enum": ["single"]}},
+        "payload": {"required": true, "shape": {"type": "array", "min_items": 1, "max_items": 1, "items": {"type": "object", "members": {
+          "listened_at": {"required": false, "shape": {"type": "integer", "min": 1, "max": 4102444800}},
+          "track_metadata": {"required": true, "shape": {"type": "object", "members": {
+            "artist_name": {"required": true, "shape": {"type": "string", "min_bytes": 1, "max_bytes": 4096}},
+            "track_name": {"required": true, "shape": {"type": "string", "min_bytes": 1, "max_bytes": 4096}},
+            "release_name": {"required": false, "shape": {"type": "string", "max_bytes": 4096}},
+            "additional_info": {"required": true, "shape": {"type": "object", "members": {
+              "submission_client": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+              "submission_client_version": {"required": false, "shape": {"type": "string", "max_bytes": 128}},
+              "tracknumber": {"required": false, "shape": {"type": "integer", "min": 1, "max": 2147483647}},
+              "artist_names": {"required": false, "shape": {"type": "array", "max_items": 64, "items": {"type": "string", "max_bytes": 1024}}},
+              "artist_mbids": {"required": false, "shape": {"type": "array", "max_items": 64, "items": {"type": "string", "max_bytes": 64}}},
+              "recording_mbid": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+              "release_mbid": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+              "release_group_mbid": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+              "duration_ms": {"required": false, "shape": {"type": "integer", "min": 1, "max": 2147483647}}
+            }}}
+          }}}
+        }}}}
+      }}},
+      "answers": [{"name": "now_playing",
+        "when": {"json_shape": {"type": "object", "members": {
+          "listen_type": {"required": true, "shape": {"type": "string", "max_bytes": 16, "enum": ["playing_now"]}},
+          "payload": {"required": true, "shape": {"type": "array", "min_items": 1, "max_items": 1, "items": {"type": "object", "members": {
+            "track_metadata": {"required": true, "shape": {"type": "object", "members": {
+              "artist_name": {"required": true, "shape": {"type": "string", "min_bytes": 1, "max_bytes": 4096}},
+              "track_name": {"required": true, "shape": {"type": "string", "min_bytes": 1, "max_bytes": 4096}},
+              "release_name": {"required": false, "shape": {"type": "string", "max_bytes": 4096}},
+              "additional_info": {"required": true, "shape": {"type": "object", "members": {
+                "submission_client": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+                "submission_client_version": {"required": false, "shape": {"type": "string", "max_bytes": 128}},
+                "tracknumber": {"required": false, "shape": {"type": "integer", "min": 1, "max": 2147483647}},
+                "artist_names": {"required": false, "shape": {"type": "array", "max_items": 64, "items": {"type": "string", "max_bytes": 1024}}},
+                "artist_mbids": {"required": false, "shape": {"type": "array", "max_items": 64, "items": {"type": "string", "max_bytes": 64}}},
+                "recording_mbid": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+                "release_mbid": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+                "release_group_mbid": {"required": false, "shape": {"type": "string", "max_bytes": 64}},
+                "duration_ms": {"required": false, "shape": {"type": "integer", "min": 1, "max": 2147483647}}
+              }}}
+            }}}
+          }}}}
+        }}},
+        "reply": {"status": 200, "content_type": "text/plain; charset=utf-8", "body": "{\"status\": \"ok\"}"}}]
+    },
+    "validate": {"method": "GET", "path": "/apis/listenbrainz/1/validate-token",
+      "body": {"max_bytes": 16, "json_shape": {"type": "object", "members": {}}},
+      "response": {"json_project": ["code", "message", "valid", "user_name"]}
+    }
+  }
+}

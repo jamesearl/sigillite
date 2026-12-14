@@ -1,0 +1,56 @@
+{
+  "name": "qbittorrent-5.2.3",
+  "path_case": "sensitive",
+  "query_case": "sensitive",
+  "key_pattern": "qbt_[2-9A-NP-Za-hjkmnp-z]{28}",
+  "auth_failure_statuses": [403],
+  "inbound": {"form": "header", "header": "Authorization", "scheme": "Bearer"},
+  "refuse": {"headers": ["Cookie"], "query": []},
+  "outbound": {"form": "header", "header": "Authorization", "template": "Bearer {key}"},
+  "deny": [
+    "GET /api/v2/app/preferences",
+    "GET /api/v2/app/cookies",
+    "GET /api/v2/app/getDirectoryContent",
+    "GET /api/v2/app/processInfo",
+    "GET /api/v2/app/buildInfo",
+    "GET /api/v2/app/defaultSavePath",
+    "GET /api/v2/app/networkInterfaceList",
+    "GET /api/v2/app/networkInterfaceAddressList",
+    "GET /api/v2/auth/**",
+    "GET /api/v2/log/**",
+    "GET /api/v2/rss/**",
+    "GET /api/v2/search/**",
+    "GET /api/v2/sync/**",
+    "GET /api/v2/torrentcreator/**",
+    "GET /api/v2/clientdata/**",
+    "GET /api/v2/torrents/trackers",
+    "GET /api/v2/torrents/export",
+    "GET /api/v2/torrents/SSLParameters",
+    "GET /api/v2/torrents/saveMetadata",
+    "GET /api/v2/torrents/properties",
+    "GET /api/v2/torrents/files",
+    "GET /api/v2/torrents/pieceHashes",
+    "GET /api/v2/torrents/pieceStates",
+    "GET /api/v2/torrents/webseeds",
+    "POST /api/v2/torrents/stop",
+    "POST /api/v2/torrents/start",
+    "POST /api/v2/torrents/delete"
+  ],
+  "routes": {
+    "version": {"method": "GET", "path": "/api/v2/app/version"},
+    "transfer": {"method": "GET", "path": "/api/v2/transfer/info",
+      "response": {"json_project": ["dl_info_speed", "up_info_speed"]}
+    },
+    "torrents": {"method": "GET", "path": "/api/v2/torrents/info",
+      "query": {
+        "limit": {"re": "[1-9][0-9]{0,2}", "required": true},
+        "offset": {"re": "0|[1-9][0-9]{0,3}", "required": false},
+        "sort": {"re": "name|progress|size|added_on|priority|upspeed|dlspeed|uploaded", "required": false},
+        "reverse": {"re": "true", "required": false},
+        "filter": {"re": "running", "required": false},
+        "category": {"re": "[ -*,-~]{1,128}", "required": false}
+      },
+      "response": {"json_project": ["[].hash", "[].priority", "[].name", "[].size", "[].uploaded", "[].progress", "[].dlspeed", "[].upspeed", "[].completion_on", "[].eta", "[].added_on", "[].state", "[].category"]}
+    }
+  }
+}
