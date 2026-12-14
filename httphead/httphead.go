@@ -128,9 +128,8 @@ type Field struct {
 
 // Head is a request head that passed every check.
 type Head struct {
-	RequestLine []byte
-	Target      Target
-	Fields      []Field
+	Target Target
+	Fields []Field
 }
 
 // Values are the values of every field named name, compared without ASCII case, in order.
@@ -158,8 +157,6 @@ func (h *Head) Has(name string) bool {
 type Error struct {
 	Status int
 	Reason string
-	// RequestLine is the raw request line when it was read to its LF.
-	RequestLine []byte
 	// Target is the parsed request line when the refusal came after it parsed.
 	Target *Target
 }
@@ -229,16 +226,16 @@ func (l *Lexer) Advance(n int) (bool, *Error) {
 		if l.reqLine == nil {
 			l.reqLine = ln
 			if allSpace(ln) {
-				return false, &Error{Status: 400, Reason: "syntax", RequestLine: ln}
+				return false, &Error{Status: 400, Reason: "syntax"}
 			}
 			continue
 		}
 		if !lineShape(ln) {
-			return false, &Error{Status: 400, Reason: "syntax", RequestLine: l.reqLine}
+			return false, &Error{Status: 400, Reason: "syntax"}
 		}
 		l.lines++
 		if l.lines > MaxLines {
-			return false, &Error{Status: 431, Reason: "headers_too_large", RequestLine: l.reqLine}
+			return false, &Error{Status: 431, Reason: "headers_too_large"}
 		}
 		if len(ln) == 2 {
 			l.headBytes = end
@@ -247,7 +244,7 @@ func (l *Lexer) Advance(n int) (bool, *Error) {
 		l.addField(ln[:len(ln)-2])
 	}
 	if len(l.buf) == cap(l.buf) {
-		return false, &Error{Status: 431, Reason: "headers_too_large", RequestLine: l.reqLine}
+		return false, &Error{Status: 431, Reason: "headers_too_large"}
 	}
 	return false, nil
 }
@@ -293,15 +290,15 @@ func (l *Lexer) finish() (bool, *Error) {
 	percent := l.QueryPercent != nil && l.QueryPercent()
 	t, ok := parseRequestLine(l.reqLine, percent)
 	if !ok {
-		return false, &Error{Status: 400, Reason: "syntax", RequestLine: l.reqLine}
+		return false, &Error{Status: 400, Reason: "syntax"}
 	}
 	refuse := func(status int, reason string) (bool, *Error) {
-		return false, &Error{Status: status, Reason: reason, RequestLine: l.reqLine, Target: &t}
+		return false, &Error{Status: status, Reason: reason, Target: &t}
 	}
 	if l.fieldErr {
 		return refuse(400, "syntax")
 	}
-	h := &Head{RequestLine: l.reqLine, Target: t, Fields: l.fields}
+	h := &Head{Target: t, Fields: l.fields}
 	if !hostOK(h) {
 		return refuse(400, "host")
 	}

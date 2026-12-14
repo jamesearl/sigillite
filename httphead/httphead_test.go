@@ -299,17 +299,26 @@ func TestIncompleteHead(t *testing.T) {
 }
 
 func TestRequestLineCheckTiming(t *testing.T) {
-	err := headError(t, "GET //Sessions?AccessKey=x HTTP/1.1\r\n"+host+"\r\n")
-	if err.Status != 400 || err.Target != nil || string(err.RequestLine) != "GET //Sessions?AccessKey=x HTTP/1.1\r\n" {
-		t.Errorf("%+v", err)
+	refusal := func(raw string) (string, *Error) {
+		t.Helper()
+		l := NewLexer()
+		_, err := l.Advance(copy(l.Free(), raw))
+		if err == nil {
+			t.Fatalf("%q: no error", raw)
+		}
+		return string(l.RequestLine()), err
+	}
+	line, err := refusal("GET //Sessions?AccessKey=x HTTP/1.1\r\n" + host + "\r\n")
+	if err.Status != 400 || err.Target != nil || line != "GET //Sessions?AccessKey=x HTTP/1.1\r\n" {
+		t.Errorf("%q %+v", line, err)
 	}
 	err = headError(t, "GET /Sessions?x=1 HTTP/1.1\r\n"+host+"X(A): v\r\n\r\n")
 	if err.Target == nil || err.Target.Path != "/Sessions" || err.Target.Query != "x=1" {
 		t.Errorf("a field error after a good request line keeps the target: %+v", err)
 	}
-	err = headError(t, "GET //x HTTP/1.1\r\n"+host+"X-A: v\r\n folded\r\n\r\n")
-	if err.Target != nil || string(err.RequestLine) != "GET //x HTTP/1.1\r\n" {
-		t.Errorf("a line error keeps the raw request line: %+v", err)
+	line, err = refusal("GET //x HTTP/1.1\r\n" + host + "X-A: v\r\n folded\r\n\r\n")
+	if err.Target != nil || line != "GET //x HTTP/1.1\r\n" {
+		t.Errorf("a line error keeps the raw request line: %q %+v", line, err)
 	}
 }
 
@@ -419,14 +428,6 @@ func TestRawParts(t *testing.T) {
 	}
 }
 
-func sameError(a, b *Error) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return a.Status == b.Status && a.Reason == b.Reason && bytes.Equal(a.RequestLine, b.RequestLine) &&
-		reflect.DeepEqual(a.Target, b.Target)
-}
-
 func FuzzRequestLine(f *testing.F) {
 	for _, s := range append(append([]string{}, syntaxLines...), "GET /Sessions HTTP/1.1\r\n",
 		"GET /a/b?c=d&e HTTP/1.0\r\n", "HEAD /x?? HTTP/1.1\r\n") {
@@ -476,8 +477,12 @@ func FuzzHead(f *testing.F) {
 				done, lerr = l.Advance(n)
 			}
 		}
-		if !sameError(err, lerr) {
+		if !reflect.DeepEqual(err, lerr) {
 			t.Fatalf("split %d: %+v vs %+v", cut, err, lerr)
+		}
+		lf := bytes.IndexByte(raw[:min(len(raw), MaxHeadBytes)], '\n')
+		if line := l.RequestLine(); !bytes.Equal(line, raw[:lf+1]) {
+			t.Fatalf("split %d: request line %q", cut, line)
 		}
 		if h == nil {
 			if done {
