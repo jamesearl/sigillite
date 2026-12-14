@@ -1,0 +1,23 @@
+{
+  "listen_host": "0.0.0.0",
+  "expires": "2031-01-01T00:00:00Z",
+  "profiles": {
+    "sonarr": "/etc/sigillite/profiles/sonarr.json"
+  },
+  "upstreams": [
+    {
+      "id": "sonarr",
+      "profile": "sonarr",
+      "listen_port": 8989,
+      "target": {"host": "sonarr.internal", "port": 8989},
+      "key_file": "/etc/sigillite/keys/sonarr.key",
+      "grants": [
+        {
+          "consumer": "dashboard",
+          "digest_file": "/etc/sigillite/digests/dashboard.sonarr.1.sha256",
+          "routes": ["api", "status", "calendar", "missing", "queue"]
+        }
+      ]
+    }
+  ]
+}

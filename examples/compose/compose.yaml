@@ -1,0 +1,21 @@
+services:
+  sigillite:
+    image: ghcr.io/jamesearl/sigillite:v0.4.1
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    environment:
+      GOMEMLIMIT: 80MiB
+    ports:
+      - "8989:8989"
+    volumes:
+      # mount the whole directory. many editors save by replacing the file, and a file mounted on its own would
+      # keep showing the old one
+      - type: bind
+        source: ./instance
+        target: /etc/sigillite
+        read_only: true
+        bind:
+          create_host_path: false

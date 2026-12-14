@@ -1,0 +1,21 @@
+# only the dashboard's pods may connect. change both selectors to match your client
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sigillite
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: sigillite
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dashboard
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: dashboard
+      ports:
+        - protocol: TCP
+          port: 8989

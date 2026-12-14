@@ -65,7 +65,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o build/sigillite ./cm
 docker build -f Dockerfile -t sigillite build
 ```
 
-The image runs `sigillite serve --config /etc/sigillite/config.json`.
+The image runs `sigillite serve --config /etc/sigillite/config.json`. Every release from v0.4.1 on has a published image for amd64 and arm64, such as `ghcr.io/jamesearl/sigillite:v0.4.1`. [examples](examples) holds a Docker Compose file and Kubernetes manifests that use it.
 
 ## Quick start
 

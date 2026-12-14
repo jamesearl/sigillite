@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sigillite
+  labels:
+    app.kubernetes.io/name: sigillite
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sigillite
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sigillite
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sigillite
+          image: ghcr.io/jamesearl/sigillite:v0.4.1
+          env:
+            - name: GOMEMLIMIT
+              value: 80MiB
+          ports:
+            - name: sonarr
+              containerPort: 8989
+          readinessProbe:
+            tcpSocket:
+              port: 8989
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: instance
+              mountPath: /etc/sigillite
+              readOnly: true
+      volumes:
+        # one volume holds every file the config names. edits reload without a pod restart
+        - name: instance
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: sigillite
+                  items:
+                    - key: config.json
+                      path: config.json
+                    - key: sonarr.json
+                      path: profiles/sonarr.json
+              - secret:
+                  name: sigillite
+                  items:
+                    - key: sonarr.key
+                      path: keys/sonarr.key
+                    - key: dashboard.sonarr.1.sha256
+                      path: digests/dashboard.sonarr.1.sha256

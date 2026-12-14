@@ -16,6 +16,8 @@ The rest of this page runs the binary as `sigillite`, so put it on your `PATH`. 
 
 ## Build the container image
 
+Every release from v0.4.1 on has a published image for amd64 and arm64, such as `ghcr.io/jamesearl/sigillite:v0.4.1`. You only need this section to build your own.
+
 The Dockerfile copies a static binary into an empty `scratch` image and runs it as user and group 65534. The build context is a directory that holds only that binary:
 
 ```sh
