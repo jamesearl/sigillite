@@ -131,28 +131,29 @@ func TestExampleVolumePaths(t *testing.T) {
 	configMap := manifestData(t, example(t, "kubernetes", "configmap.yaml"))
 	secret := manifestData(t, example(t, "kubernetes", "secret.yaml"))
 	inst := parseExample(t, configMap["config.json"])
-	want := []string{
-		instanceDir + "config.json", inst.profilePath(), inst.Upstreams[0].KeyFile,
-		inst.Upstreams[0].Grants[0].DigestFile,
-	}
-	slices.Sort(want)
-	deployment := example(t, "kubernetes", "deployment.yaml")
-	got := submatches(`(?m)^ +path: (\S+)$`, deployment)
-	for i := range got {
-		got[i] = instanceDir + got[i]
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("the volume holds %v, the config names %v", got, want)
-	}
-	var have []string
-	for _, data := range []map[string]string{configMap, secret} {
-		for key := range data {
-			have = append(have, key)
+	for _, path := range []string{
+		inst.profilePath(), inst.Upstreams[0].KeyFile, inst.Upstreams[0].Grants[0].DigestFile,
+	} {
+		name, ok := strings.CutPrefix(path, instanceDir)
+		_, inConfigMap := configMap[name]
+		_, inSecret := secret[name]
+		if !ok || strings.Contains(name, "/") || inConfigMap == inSecret {
+			t.Errorf("%s: want a file directly in %s from exactly one of the ConfigMap and the Secret", path, instanceDir)
 		}
 	}
-	slices.Sort(have)
-	if items := submatches(`(?m)^ +- key: (\S+)$`, deployment); !slices.Equal(items, have) {
-		t.Errorf("the volume takes %v, the ConfigMap and Secret hold %v", items, have)
+	deployment := example(t, "kubernetes", "deployment.yaml")
+	if strings.Contains(deployment, "items:") {
+		t.Error("the volume lists items, so a key added to the Secret needs a Deployment change")
+	}
+	for kind, file := range map[string]string{"configMap": "configmap.yaml", "secret": "secret.yaml"} {
+		names := submatches(`(?m)^metadata:\n  name: (\S+)$`, example(t, "kubernetes", file))
+		if len(names) != 1 {
+			t.Fatalf("%s: names %v", file, names)
+		}
+		re := regexp.MustCompile(`(?m)^ +- ` + kind + `:\n +name: ` + regexp.QuoteMeta(names[0]) + `$`)
+		if !re.MatchString(deployment) {
+			t.Errorf("the volume does not take the whole %s %s", kind, names[0])
+		}
 	}
 }
 

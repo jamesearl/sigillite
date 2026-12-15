@@ -2,8 +2,9 @@
 // changed config once two polls in a row read the same files and they validate. An invalid change is logged once
 // and the last good config keeps serving. A reload_error names the fault and quotes no secret file.
 //
-// Files are compared by content, because Kubernetes updates a mounted Secret or ConfigMap by moving its `..data`
-// symlink and the paths a config names keep their mtimes.
+// Files are compared by content and modification times are ignored, so a change counts however it was made: edited in
+// place, replaced, or a Kubernetes update of a mounted Secret or ConfigMap, which writes the files into a new directory
+// and switches a `..data` symlink to it.
 //
 // How a reload works and what needs a restart is on the Operations page at https://jamesearl.github.io/sigillite/.
 package reload

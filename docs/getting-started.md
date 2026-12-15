@@ -30,7 +30,7 @@ The image runs `sigillite serve --config /etc/sigillite/config.json` by default.
 
 ## Lay out the files
 
-The examples use this layout. Only the config's location is given on the command line. Every path inside the config must be absolute.
+The examples on these pages use this layout. Only the config's location is given on the command line. Every path inside the config must be absolute.
 
 | File | Holds |
 |---|---|

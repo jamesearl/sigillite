@@ -50,22 +50,12 @@ spec:
               mountPath: /etc/sigillite
               readOnly: true
       volumes:
-        # one volume holds every file the config names. edits reload without a pod restart
+        # the whole ConfigMap and Secret, so an added key needs no Deployment change
         - name: instance
           projected:
             defaultMode: 0440
             sources:
               - configMap:
                   name: sigillite
-                  items:
-                    - key: config.json
-                      path: config.json
-                    - key: sonarr.json
-                      path: profiles/sonarr.json
               - secret:
                   name: sigillite
-                  items:
-                    - key: sonarr.key
-                      path: keys/sonarr.key
-                    - key: dashboard.sonarr.1.sha256
-                      path: digests/dashboard.sonarr.1.sha256

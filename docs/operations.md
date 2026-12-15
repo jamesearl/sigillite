@@ -201,17 +201,15 @@ Both examples below limit the container to 128 MiB of memory and set `GOMEMLIMIT
 
 ```sh
 cp -r examples/compose "$HOME/sigillite-compose"
-cd "$HOME/sigillite-compose/instance"
-mkdir profiles keys digests
-cp "$OLDPWD/profiles/sonarr.json" profiles/
-cd ..
+cp profiles/sonarr.json "$HOME/sigillite-compose/instance/"
+cd "$HOME/sigillite-compose"
 ```
 
-In `instance/config.json`, set `target.host` to the address of the machine Sonarr runs on. `localhost` there is the gateway's own container. Sonarr's service name works only once the gateway is on Sonarr's Docker network, which you add under `networks` in `compose.yaml`. Put Sonarr's API key in `instance/keys/sonarr.key` and make it readable by group 65534, which the image runs as:
+In `instance/config.json`, set `target.host` to the address of the machine Sonarr runs on. `localhost` there is the gateway's own container. Sonarr's service name works only once the gateway is on Sonarr's Docker network, which you add under `networks` in `compose.yaml`. Put Sonarr's API key in `instance/sonarr.key` and make it readable by group 65534, which the image runs as:
 
 ```sh
-sudo chgrp 65534 instance/keys/sonarr.key
-chmod 640 instance/keys/sonarr.key
+sudo chgrp 65534 instance/sonarr.key
+chmod 640 instance/sonarr.key
 ```
 
 Make the dashboard's key with the same image, check the config, then start the gateway:
@@ -221,26 +219,33 @@ mkdir -m 700 client-keys
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/client-keys:/keys" \
   ghcr.io/jamesearl/sigillite:v0.4.1 key new --out /keys/dashboard.sonarr.key \
   --consumer dashboard --upstream sonarr \
-  | sed -n 1p > instance/digests/dashboard.sonarr.1.sha256
+  | sed -n 1p > instance/dashboard.sonarr.1.sha256
 docker compose run --rm sigillite check --config /etc/sigillite/config.json
 docker compose up -d
 ```
 
-Point the dashboard at port 8989 of this machine. Its API key is the contents of `client-keys/dashboard.sonarr.key`. If Sonarr already publishes port 8989 on the same machine, change the first number under `ports` in `compose.yaml` and use that port.
+Point the dashboard at port 8989 of this machine. Its API key is the contents of `client-keys/dashboard.sonarr.key`. If Sonarr already publishes port 8989 on the same machine, change the first number under `ports` in `compose.yaml` and use that port. With no address before that number, Docker publishes the port on every address of the machine, past the host firewall's rules. To publish it on one address only, write it as `192.0.2.10:8989:8989`, with the machine's own address in place of `192.0.2.10`.
 
 ### Kubernetes
 
-[examples/kubernetes](https://github.com/jamesearl/sigillite/tree/master/examples/kubernetes) has plain manifests for the same setup: a ConfigMap, a Secret, a Deployment, a Service and a NetworkPolicy. They use nothing specific to one distribution, so they suit k3s too. Edit three of them first:
+[examples/kubernetes](https://github.com/jamesearl/sigillite/tree/master/examples/kubernetes) has plain manifests for the same setup: a ConfigMap, a Secret, a Deployment, a Service and a NetworkPolicy. They use only standard Kubernetes APIs. From the repository's root, copy them out of it first, so the Secret you fill in is never inside the repository:
+
+```sh
+cp -r examples/kubernetes "$HOME/sigillite-kubernetes"
+cd "$HOME/sigillite-kubernetes"
+```
+
+Then edit three of them:
 
 - `configmap.yaml`: set `target.host` to Sonarr's Service, such as `sonarr.apps` for one in the namespace `apps`.
 - `secret.yaml`: fill in Sonarr's API key and the digest of a key for the dashboard, which is the first line [`sigillite key new`](keys.md#making-a-key) prints. The gateway does not start until both placeholders are replaced. Keep the filled-in file out of version control.
 - `networkpolicy.yaml`: set the namespace and labels of your client's pods. The policy only works if the cluster's network plugin enforces it.
 
-The manifests do not set a namespace, so give one when you apply them. From the repository's root:
+The manifests do not set a namespace, so give one when you apply them:
 
 ```sh
 kubectl create namespace sigillite
-kubectl apply -n sigillite -f examples/kubernetes/
+kubectl apply -n sigillite -f .
 ```
 
-The Deployment mounts the ConfigMap and the Secret as one projected volume at `/etc/sigillite`. Kubernetes updates it by switching a `..data` symlink to another directory, so the modification times of the files do not change. The gateway picks the update up like any other edit. You only need to restart the pod for the changes in the [Reload](#reload) table. If a listener stops for good, the process exits 1 so that the pod is restarted.
+The Deployment mounts the whole ConfigMap and the whole Secret as one projected volume at `/etc/sigillite`, with one file per key. A key you add to either, such as a second digest file during a [rotation](keys.md#rotating-a-consumer-key), appears without a change to the Deployment. Kubernetes updates the volume by writing every file into a new directory and switching a `..data` symlink to it. The gateway compares contents, so it picks the update up like any other edit. You only need to restart the pod for the changes in the [Reload](#reload) table. If a listener stops for good, the process exits 1 so that the pod is restarted.
